@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Aurora Ridge — Ring Run</title>
+<style>
+  :root {
+    --amber: #ffc46b;
+    --green: #7dffb0;
+    --red: #ff6b5e;
+    --panel: rgba(8, 14, 24, 0.62);
+    --line: rgba(255, 196, 107, 0.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a1018;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #eef3f8; }
+  #game, #game canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .hidden { display: none !important; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    backdrop-filter: blur(3px); box-shadow: 0 0 18px rgba(0, 0, 0, 0.35); }
+  .label { font-size: 10px; letter-spacing: 0.18em; color: var(--amber); opacity: 0.9; }
+  .value { font-size: 30px; font-weight: 650; line-height: 1.05; color: #fff;
+    text-shadow: 0 0 12px rgba(125, 255, 176, 0.55); font-variant-numeric: tabular-nums; }
+  .unit { font-size: 11px; color: #b9c8d8; letter-spacing: 0.08em; }
+
+  #hud-left { position: absolute; top: 16px; left: 16px; display: flex; gap: 10px; }
+  #hud-left .panel { padding: 10px 14px 8px; min-width: 108px; }
+  #hud-hdg { font-size: 22px; }
+  #hud-center { position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; text-align: center; }
+  #hud-center .panel { padding: 10px 16px 8px; min-width: 96px; }
+  #hud-right { position: absolute; top: 16px; right: 16px; width: 190px; }
+  #hud-right .panel { padding: 10px 14px 12px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .bar-row .label { width: 52px; }
+  .bar { flex: 1; height: 9px; background: rgba(255,255,255,0.14); border-radius: 5px; overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 5px; transition: width 0.15s linear; }
+  #hud-thr-fill { background: linear-gradient(90deg, #2f9e6e, var(--green)); width: 0%; }
+  #hud-fuel-fill { background: linear-gradient(90deg, #c98a1b, var(--amber)); width: 100%; }
+  #hud-fuel-fill.low { background: linear-gradient(90deg, #a11, var(--red)); }
+  .bar-val { font-size: 12px; width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  #hud-bottom { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 14px; align-items: flex-end; }
+  #attitude { width: 116px; height: 116px; border-radius: 50%; overflow: hidden; position: relative;
+    border: 2px solid var(--line); box-shadow: 0 0 18px rgba(0,0,0,0.4); background: #0a1018; }
+  #horizon-disc { position: absolute; inset: -70px; }
+  #horizon-pitch { position: absolute; left: 0; right: 0; top: 50%; height: 280px; margin-top: -140px; }
+  #horizon-pitch .sky { height: 140px; background: linear-gradient(#7fb2e5, #a8c8e8); }
+  #horizon-pitch .ground { height: 140px; background: linear-gradient(#6b4a2f, #4a3420); }
+  #horizon-pitch .line { height: 2px; background: #fff; box-shadow: 0 0 6px #fff; }
+  #attitude .cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 2px;
+    background: var(--amber); transform: translate(-50%, -50%); box-shadow: 0 0 8px var(--amber); }
+  #attitude .cross::after { content: ""; position: absolute; left: 50%; top: -8px; width: 2px; height: 18px;
+    background: var(--amber); transform: translateX(-50%); }
+  #hud-help { font-size: 12px; line-height: 1.65; color: #c9d6e2; padding: 10px 14px; }
+  #hud-help b { color: var(--amber); font-weight: 600; }
+  #hud-objective { position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
+    font-size: 15px; letter-spacing: 0.22em; color: #fff; text-shadow: 0 0 10px rgba(255,196,107,0.8);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 18px; white-space: nowrap; }
+  #hud-auto { position: absolute; top: 96px; right: 16px; padding: 6px 12px; font-size: 12px;
+    letter-spacing: 0.2em; color: #06281a; background: var(--green); border-radius: 6px; font-weight: 700; }
+  #toast { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%) scale(0.96);
+    font-size: 26px; font-weight: 700; letter-spacing: 0.12em; color: #fff;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.7), 0 0 24px rgba(255,196,107,0.7);
+    opacity: 0; transition: opacity 0.25s, transform 0.25s; text-align: center; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  .screen { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(6,12,20,0.25) 0%, rgba(6,12,20,0.72) 100%); }
+  .card { max-width: 620px; width: calc(100% - 48px); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 34px 40px; text-align: center; backdrop-filter: blur(6px);
+    box-shadow: 0 12px 60px rgba(0,0,0,0.55); }
+  .card h1 { font-size: 44px; letter-spacing: 0.14em; color: #fff;
+    text-shadow: 0 0 26px rgba(255,196,107,0.75); }
+  .card h2 { font-size: 15px; letter-spacing: 0.42em; color: var(--amber); margin-top: 4px; font-weight: 600; }
+  .card p { margin-top: 16px; font-size: 15px; line-height: 1.6; color: #d5e0ea; }
+  .card .big { font-size: 30px; font-weight: 700; color: #fff; margin-top: 10px;
+    text-shadow: 0 0 16px rgba(125,255,176,0.6); }
+  .card .sub { font-size: 13px; color: #aebfce; margin-top: 6px; letter-spacing: 0.06em; }
+  .controls { margin: 20px auto 4px; display: grid; grid-template-columns: auto auto; gap: 6px 18px;
+    text-align: left; font-size: 13.5px; color: #c9d6e2; width: fit-content; }
+  .controls b { color: var(--amber); font-weight: 600; text-align: right; }
+  .btn { pointer-events: auto; cursor: pointer; margin-top: 24px; font-size: 16px; font-weight: 700;
+    letter-spacing: 0.14em; color: #08130c; background: linear-gradient(180deg, #8dffc0, #4ecb7f);
+    border: none; border-radius: 10px; padding: 13px 30px; box-shadow: 0 0 22px rgba(125,255,176,0.45); }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.ghost { background: transparent; color: var(--amber); border: 1px solid var(--amber);
+    box-shadow: none; margin-left: 10px; }
+  .btn-row { display: flex; justify-content: center; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div id="hud-left">
+    <div class="panel"><div class="label">AIRSPEED</div><div class="value"><span id="hud-speed">0</span> <span class="unit">KT</span></div><div class="unit" id="hud-vspeed">+0 fpm</div></div>
+    <div class="panel"><div class="label">ALTITUDE</div><div class="value"><span id="hud-alt">0</span> <span class="unit">FT AGL</span></div><div class="unit">ABOVE GROUND</div></div>
+    <div class="panel"><div class="label">HEADING</div><div class="value" id="hud-hdg">000° N</div><div class="unit">MAGNETIC</div></div>
+  </div>
+  <div id="hud-center">
+    <div class="panel"><div class="label">TIME</div><div class="value" id="hud-time">00:00</div></div>
+    <div class="panel"><div class="label">RINGS</div><div class="value" id="hud-rings">0/8</div></div>
+    <div class="panel"><div class="label">SCORE</div><div class="value" id="hud-score">0</div></div>
+  </div>
+  <div id="hud-right">
+    <div class="panel">
+      <div class="bar-row"><span class="label">THROTTLE</span><div class="bar"><div id="hud-thr-fill"></div></div><span class="bar-val" id="hud-thr-val">0%</span></div>
+      <div class="bar-row"><span class="label">FUEL</span><div class="bar"><div id="hud-fuel-fill"></div></div><span class="bar-val" id="hud-fuel-val">100%</span></div>
+    </div>
+  </div>
+  <div id="hud-bottom">
+    <div id="attitude"><div id="horizon-disc"><div id="horizon-pitch"><div class="sky"></div><div class="line"></div><div class="ground"></div></div></div><div class="cross"></div></div>
+    <div class="panel" id="hud-help"><b>W / S</b> throttle &nbsp; <b>← →</b> bank &nbsp; <b>↑ ↓</b> pitch<br><b>Mouse</b> steer &nbsp; <b>A</b> autopilot &nbsp; <b>R</b> restart &nbsp; <b>M</b> sound</div>
+  </div>
+  <div id="hud-objective">THROTTLE UP — ROTATE AT 60 KT</div>
+  <div id="hud-auto" class="hidden">AUTOPILOT</div>
+  <div id="toast"></div>
+</div>
+
+<div class="screen" id="screen-menu">
+  <div class="card">
+    <h1>AURORA RIDGE</h1>
+    <h2>RING RUN</h2>
+    <p>Dawn over the valley. Thread <b style="color:#ffc46b">eight glowing rings</b> down the river gorge,
+    mind your fuel, then set her down gently on the Summit Strip. Fast rings pay a time bonus;
+    a smooth landing pays for the fuel you bring home.</p>
+    <div class="controls">
+      <b>W / S</b><span>throttle up / down</span>
+      <b>← →</b><span>bank and turn</span>
+      <b>↑ ↓</b><span>pitch up / down</span>
+      <b>Mouse</b><span>steer by moving the pointer</span>
+      <b>A</b><span>autopilot demo</span>
+      <b>R</b><span>restart the sortie</span>
+    </div>
+    <div class="btn-row"><button class="btn" id="btn-start">TAKE OFF</button><button class="btn ghost" id="btn-auto">AUTOPILOT DEMO</button></div>
+    <p class="sub">An original game · runs offline · no account, no network</p>
+  </div>
+</div>
+
+<div class="screen hidden" id="screen-crash">
+  <div class="card">
+    <h1 style="font-size:34px">SORTIE OVER</h1>
+    <h2 id="crash-reason">TERRAIN</h2>
+    <div class="big" id="crash-score">SCORE 0</div>
+    <p class="sub">The valley keeps what it catches. Brief, refuel, fly again.</p>
+    <div class="btn-row"><button class="btn" id="btn-retry">FLY AGAIN&nbsp;&nbsp;(R)</button></div>
+  </div>
+</div>
+
+<div class="screen hidden" id="screen-done">
+  <div class="card">
+    <h1 style="font-size:34px">WELCOME HOME</h1>
+    <h2>SUMMIT STRIP · SORTIE COMPLETE</h2>
+    <div class="big" id="done-score">SCORE 0</div>
+    <p class="sub" id="done-detail"></p>
+    <div class="btn-row"><button class="btn" id="btn-again">FLY AGAIN&nbsp;&nbsp;(R)</button></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
