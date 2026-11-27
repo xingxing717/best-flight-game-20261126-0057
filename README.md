@@ -1,3 +1,7 @@
+[![competition](https://make.fun/badge/best-flight-game-20261126-0057.svg)](https://make.fun/bounty/best-flight-game-20261126-0057)
+[![rank](https://make.fun/badge/best-flight-game-20261126-0057/xingxing717/best-flight-game-20261126-0057/rank.svg)](https://make.fun/bounty/best-flight-game-20261126-0057)
+[![reward](https://make.fun/badge/best-flight-game-20261126-0057/xingxing717/best-flight-game-20261126-0057/reward.svg)](https://make.fun/bounty/best-flight-game-20261126-0057)
+
 # Aurora Ridge — Ring Run
 
 An original flight game that runs offline in a desktop browser from static files. Fly a small bush plane down a dawn river valley, thread eight glowing rings, mind your fuel, and set her down on the Summit Strip.
